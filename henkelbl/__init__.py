@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
 
 import numpy as np
+import scipy.constants as cst
 import matplotlib.pyplot as plt
 from io import StringIO
 import requests
+
+conv_coeff = 1e9*cst.h*cst.c/cst.e #eV*nm
 
 fig_size = (8, 6)
 fontsize = 12
@@ -36,7 +39,7 @@ def bindingEn(element='Fe', input_en=100, verbose=True):
                 line_parts = line.split()
                 edge = line_parts[0]
                 energy = float(line_parts[1]) #eV
-                wavelen = 1239.84/energy #eV to nm
+                wavelen = conv_coeff/energy #eV to nm
                 out_dict[edge] = energy
                 if verbose:
                     print('{:s}: {:.3f} eV ({:.3f} nm)'.format(edge, energy, wavelen))
@@ -77,7 +80,7 @@ def get_filter(element=['Al'], thick=[0.2], scan=(45, 75, 100), density=None, eV
         output[key]['Element'] = element[i]
         output[key]['Thickness'] = 1e3*thick[i]
         output[key]['Energy'] = values[:, 0]
-        output[key]['Wavelength'] = 1239.84/values[:, 0]
+        output[key]['Wavelength'] = conv_coeff/values[:, 0]
         output[key]['Transmission'] = values[:, 1]
     
     if plot:
@@ -160,8 +163,11 @@ def get_thickMirror(element=['Al'], roughness=[0], pol=[1], energy=(85, 100, 100
         output[key]['Element'] = element[i]
         output[key]['Roughness'] = roughness[i]
         output[key]['Polarization'] = pol[i]
-        output[key]['Energy'] = values[:, 0]
-        output[key]['Wavelength'] = 1239.84/values[:, 0]
+        if np.size(energy) == 3:
+            output[key]['Energy'] = values[:, 0]
+            output[key]['Wavelength'] = conv_coeff/values[:, 0]
+        else:
+            output[key]['Angle'] = values[:, 0]
         output[key]['Reflectivity'] = values[:, 1]
     
     if plot:
@@ -170,12 +176,18 @@ def get_thickMirror(element=['Al'], roughness=[0], pol=[1], energy=(85, 100, 100
         fig1 = plt.figure(figsize=fig_size)
         ax1_1 = fig1.add_subplot(1,1,1)
         for key in output.keys():
-            if eV:
-                x_axis = output[key]['Energy']
-                x_label = 'Energy (eV)'
+            if np.size(energy) == 3:
+                title = 'Inc. angle = {:.3f} deg'.format(angle)
+                if eV:
+                    x_axis = output[key]['Energy']
+                    x_label = 'Energy (eV)'
+                else:
+                    x_axis = output[key]['Wavelength']
+                    x_label = 'Wavelength (nm)'
             else:
-                x_axis = output[key]['Wavelength']
-                x_label = 'Wavelength (nm)'
+                title = 'Energy = {:.3f} eV'.format(energy)
+                x_axis = output[key]['Angle']
+                x_label = 'Inc. angle (deg)'
             if output[key]['Polarization'] > 0.5:
                 lab_pol = 'S'
             elif output[key]['Polarization'] < -0.5:
@@ -186,6 +198,7 @@ def get_thickMirror(element=['Al'], roughness=[0], pol=[1], energy=(85, 100, 100
             ax1_1.plot(x_axis, output[key]['Reflectivity'], '-o', label=label)
         ax1_1.set_ylim(0, 1)
         ax1_1.tick_params(axis='both', labelsize=fontsize)
+        ax1_1.set_title(title, fontsize=fontsize+2)
         ax1_1.set_xlabel(x_label, fontsize=fontsize)
         ax1_1.set_ylabel('Reflectivity', fontsize=fontsize)
         ax1_1.legend(loc='best', fontsize=fontsize)
@@ -253,7 +266,7 @@ def get_multiLayer(materials=('Si','Mo','SiO2'), period=6.9, gamma=0.4, rep=40, 
         if eV:
             x_label = 'Energy (eV)'
         else:
-            values[:, 0] = 1239.84/values[:, 0]
+            values[:, 0] = conv_coeff/values[:, 0]
             x_label = 'Wavelength (nm)'
     else:
         title = '[{:s} ({:.1f} nm) | {:s} ({:.1f} nm)]x{:d} on {:s} at {:.2f} eV'.format(materials[0], thick_top, materials[1], thick_bot, rep, materials[2], energy)
@@ -327,7 +340,7 @@ def get_singleLayer(materials=('Au','Si'), thick=30, roughness=(0, 0), pol=1, en
         if eV:
             x_label = 'Energy (eV)'
         else:
-            values[:, 0] = 1239.84/values[:, 0]
+            values[:, 0] = conv_coeff/values[:, 0]
             x_label = 'Wavelength (nm)'
     else:
         title = '{:s} ({:.1f} nm) on {:s} at {:.2f} eV'.format(materials[0], thick, materials[1], energy)
@@ -381,7 +394,7 @@ def get_refrIndex(material='Fe', energy=(30, 130, 100), density=None, eV=True, p
         if eV:
             x_label = 'Energy (eV)'
         else:
-            values[:, 0] = 1239.84/values[:, 0]
+            values[:, 0] = conv_coeff/values[:, 0]
             x_label = 'Wavelength (nm)'
         
         fig1 = plt.figure(figsize=fig_size)
@@ -441,7 +454,7 @@ def get_attLength(material='Fe', energy=(30, 130, 100), angle=90, density=None, 
         if eV:
             x_label = 'Energy (eV)'
         else:
-            values[:, 0] = 1239.84/values[:, 0]
+            values[:, 0] = conv_coeff/values[:, 0]
             x_label = 'Wavelength (nm)'
     else:
         title = 'Attenuation length for {:s} at {:.2f} deg'.format(material, energy)

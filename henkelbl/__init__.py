@@ -11,7 +11,8 @@ conv_coeff = 1e9*cst.h*cst.c/cst.e #eV*nm
 fig_size = (8, 6)
 fontsize = 12
 
-def bindingEn(element='Fe', input_en=100, verbose=True):
+def bindingEn(element='Fe', input_en=1000, verbose=True):
+    
     r = requests.post('https://henke.lbl.gov/cgi-bin/pert_cgi.pl', data={'Element': element, 'Energy': str(input_en)})
     splitted_text = r.text.split('<li>')
     if len(splitted_text) == 1:
@@ -46,6 +47,13 @@ def bindingEn(element='Fe', input_en=100, verbose=True):
         return out_dict
 
 def get_filter(element=['Al'], thick=[0.2], scan=(45, 75, 100), density=None, eV=True, plot=True):
+    """
+    1) Elements - list
+    2) Thickness (um) - list
+    3) energy in eV - tuple
+    4) Density (gm/cm^3, enter negative number to use tabulated values) - list, optional
+    """
+    
     data = {}
     output = {}
     for i in range(len(element)):
@@ -116,6 +124,7 @@ def get_thickMirror(element=['Al'], roughness=[0], pol=[1], energy=(85, 100, 100
     4) The incidence angle is measured relative to the surface (NOT the surface normal)
     5) energy in eV (tuple, for scan parameters, or list)
     6) angle in deg (tuple, for scan parameters, or list)
+    7) Density (gm/cm^3, enter negative number to use tabulated values) - list, optional
     """
     
     data = {}
@@ -207,17 +216,19 @@ def get_thickMirror(element=['Al'], roughness=[0], pol=[1], energy=(85, 100, 100
     
     return output
 
-def get_multiLayer(materials=('Si', 'Mo', 'SiO2'), period=6.9, gamma=0.4, rep=40, pol=1, energy=(85, 100, 100), angle=90, eV=True, plot=True):
+def get_multiLayer(materials=('Si', 'Mo', 'SiO2'), period=6.9, gamma=0.4, inter=0, rep=40, pol=1, energy=(85, 100, 100), angle=90, eV=True, plot=True):
     """
     1) materials = (TOP, BOTTOM, SUBSTRATE)
     2) period in nm
     3) gamma = (bottom layer)/period
-    4) (-1 < pol < 1) where s=1, p=-1 and unpolarized=0
-    5) The incidence angle is measured relative to the surface (NOT the surface normal)
-    6) energy in eV
-    7) angle in deg
+    4) Interdiffusion/roughness is modeled using the Nevot-Croce factor which multiplies the reflection coefficient of each interface.
+       This assumes an error function profile for the interface with the specified rms thickness in nm.
+    5) (-1 < pol < 1) where s=1, p=-1 and unpolarized=0
+    6) The incidence angle is measured relative to the surface (NOT the surface normal)
+    7) energy in eV
+    8) angle in deg
     """
-
+    
     data = {}
     data['Layer2'] = materials[0]
     data['Density2'] = '-1'
@@ -225,7 +236,7 @@ def get_multiLayer(materials=('Si', 'Mo', 'SiO2'), period=6.9, gamma=0.4, rep=40
     data['Density1'] = '-1'
     data['Thick'] = str(period)
     data['Gamma'] = str(gamma)
-    data['Sigma'] = '0'
+    data['Sigma'] = str(inter)
     data['Ncells'] = str(rep)
     data['Substrate'] = materials[2]
     data['Sdensity'] = '-1'
@@ -296,7 +307,7 @@ def get_singleLayer(materials=('Au', 'Si'), thick=30, roughness=(0, 0), pol=1, e
     6) energy in eV
     7) angle in deg
     """
-
+    
     data = {}
     data['Layer'] = materials[0]
     data['Ldensity'] = '-1'
@@ -370,7 +381,7 @@ def get_bilayer(materials=('Au', 'Cr', 'Si'), thick=(50, 5), roughness=(0, 0, 0)
     6) energy in eV
     7) angle in deg
     """
-
+    
     data = {}
     data['Tlayer'] = materials[0]
     data['Tdensity'] = '-1'
@@ -439,7 +450,11 @@ def get_bilayer(materials=('Au', 'Cr', 'Si'), thick=(50, 5), roughness=(0, 0, 0)
     return values
 
 def get_refrIndex(material='Fe', energy=(30, 130, 100), density=None, eV=True, plot=True):
-
+    """
+    1) energy in eV - tuple
+    2) Density (gm/cm^3) - optional
+    """
+    
     data = {}
     data['Material'] = 'Enter+Formula'
     data['Formula'] = material
@@ -490,7 +505,13 @@ def get_refrIndex(material='Fe', energy=(30, 130, 100), density=None, eV=True, p
     return values
 
 def get_attLength(material='Fe', energy=(30, 130, 100), angle=90, density=None, eV=True, plot=True):
-
+    """
+    1) The incidence angle is measured relative to the surface (NOT the surface normal)
+    2) energy in eV (tuple, for scan parameters, or list)
+    3) angle in deg (tuple, for scan parameters, or list)
+    4) Density (gm/cm^3) - optional
+    """
+    
     data = {}
     data['Material'] = 'Enter+Formula'
     data['Formula'] = material

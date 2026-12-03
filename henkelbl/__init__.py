@@ -207,7 +207,7 @@ def get_thickMirror(element=['Al'], roughness=[0], pol=[1], energy=(85, 100, 100
     
     return output
 
-def get_multiLayer(materials=('Si','Mo','SiO2'), period=6.9, gamma=0.4, rep=40, pol=1, energy=(85, 100, 100), angle=90, eV=True, plot=True):
+def get_multiLayer(materials=('Si', 'Mo', 'SiO2'), period=6.9, gamma=0.4, rep=40, pol=1, energy=(85, 100, 100), angle=90, eV=True, plot=True):
     """
     1) materials = (TOP, BOTTOM, SUBSTRATE)
     2) period in nm
@@ -261,14 +261,14 @@ def get_multiLayer(materials=('Si','Mo','SiO2'), period=6.9, gamma=0.4, rep=40, 
     thick_bot = gamma*period
     thick_top = period - thick_bot
     if np.size(energy) == 3:
-        title = '[{:s} ({:.1f} nm) | {:s} ({:.1f} nm)]x{:d} on {:s} at {:.2f} deg'.format(materials[0], thick_top, materials[1], thick_bot, rep, materials[2], angle)
+        title = '[{:s} ({:.1f} nm) | {:s} ({:.1f} nm)]x{:d} on {:s} at {:.2f} deg, P = {:.1f}'.format(materials[0], thick_top, materials[1], thick_bot, rep, materials[2], angle, pol)
         if eV:
             x_label = 'Energy (eV)'
         else:
             values[:, 0] = conv_coeff/values[:, 0]
             x_label = 'Wavelength (nm)'
     else:
-        title = '[{:s} ({:.1f} nm) | {:s} ({:.1f} nm)]x{:d} on {:s} at {:.2f} eV'.format(materials[0], thick_top, materials[1], thick_bot, rep, materials[2], energy)
+        title = '[{:s} ({:.1f} nm) | {:s} ({:.1f} nm)]x{:d} on {:s} at {:.2f} eV, P = {:.1f}'.format(materials[0], thick_top, materials[1], thick_bot, rep, materials[2], energy, pol)
         x_label = 'Inc. angle (deg)'
     
     if plot:
@@ -286,7 +286,7 @@ def get_multiLayer(materials=('Si','Mo','SiO2'), period=6.9, gamma=0.4, rep=40, 
     
     return values
 
-def get_singleLayer(materials=('Au','Si'), thick=30, roughness=(0, 0), pol=1, energy=(85, 100, 100), angle=90, eV=True, plot=True):
+def get_singleLayer(materials=('Au', 'Si'), thick=30, roughness=(0, 0), pol=1, energy=(85, 100, 100), angle=90, eV=True, plot=True):
     """
     1) materials = (LAYER, SUBSTRATE)
     2) thickness in nm
@@ -335,14 +335,92 @@ def get_singleLayer(materials=('Au','Si'), thick=30, roughness=(0, 0), pol=1, en
     r_2 = requests.get(address)
     values = np.genfromtxt(StringIO(r_2.text), skip_header=2)
     if np.size(energy) == 3:
-        title = '{:s} ({:.1f} nm) on {:s} at {:.2f} deg'.format(materials[0], thick, materials[1], angle)
+        title = '{:s} ({:.1f} nm) on {:s} at {:.2f} deg, P = {:.1f}'.format(materials[0], thick, materials[1], angle, pol)
         if eV:
             x_label = 'Energy (eV)'
         else:
             values[:, 0] = conv_coeff/values[:, 0]
             x_label = 'Wavelength (nm)'
     else:
-        title = '{:s} ({:.1f} nm) on {:s} at {:.2f} eV'.format(materials[0], thick, materials[1], energy)
+        title = '{:s} ({:.1f} nm) on {:s} at {:.2f} eV, P = {:.1f}'.format(materials[0], thick, materials[1], energy, pol)
+        x_label = 'Inc. angle (deg)'
+    
+    if plot:
+        fig1 = plt.figure(figsize=fig_size)
+        ax1_1 = fig1.add_subplot(1,1,1)
+        ax1_1.plot(values[:, 0], values[:, 1], '-ob')
+        # ax1_1.set_ylim(0, 1)
+        ax1_1.tick_params(axis='both', labelsize=fontsize)
+        ax1_1.set_title(title, fontsize=fontsize+2)
+        ax1_1.set_xlabel(x_label, fontsize=fontsize)
+        ax1_1.set_ylabel('Reflectivity', fontsize=fontsize)
+        ax1_1.grid(True)
+        plt.tight_layout()
+        plt.show()
+    
+    return values
+
+def get_bilayer(materials=('Au', 'Cr', 'Si'), thick=(50, 5), roughness=(0, 0, 0), pol=1, energy=(85, 100, 100), angle=90, eV=True, plot=True):
+    """
+    1) materials = (TOP LAYER, BOTTOM LAYER, SUBSTRATE)
+    2) thickness in nm for (TOP LAYER, BOTTOM LAYER)
+    3) roughness (TOP LAYER, BOTTOM LAYER, SUBSTRATE), in terms of sigma in nm
+    4) (-1 < pol < 1) where s=1, p=-1 and unpolarized=0
+    5) The incidence angle is measured relative to the surface (NOT the surface normal)
+    6) energy in eV
+    7) angle in deg
+    """
+
+    data = {}
+    data['Tlayer'] = materials[0]
+    data['Tdensity'] = '-1'
+    data['Thickt'] = str(thick[0])
+    data['Sigmat'] = str(roughness[0])
+    data['Blayer'] = materials[1]
+    data['Bdensity'] = '-1'
+    data['Thickb'] = str(thick[1])
+    data['Sigmab'] = str(roughness[1])
+    data['Substrate'] = materials[2]
+    data['Sdensity'] = '-1'
+    data['Sigmas'] = str(roughness[2])
+    data['Pol'] = str(pol)
+    if np.size(energy) == 3:
+        data['Scan'] = 'Energy'
+        data['Min'] = str(energy[0])
+        data['Max'] = str(energy[1])
+        data['Npts'] = str(energy[2])
+        data['temp'] = 'Angle+(deg)'
+        data['Fixed'] = str(angle)
+    else:
+        data['Scan'] = 'Angle'
+        data['Min'] = str(angle[0])
+        data['Max'] = str(angle[1])
+        data['Npts'] = str(angle[2])
+        data['temp'] = 'Energy+(eV)'
+        data['Fixed'] = str(energy)
+    data['Plot'] = 'Linear'
+    data['Output'] = 'Plot'
+    payload = ''
+    for key in data.keys():
+        payload += key + '=' + data[key] + '&'
+    payload = payload[:-1]
+        
+    r_1 = requests.post('https://henke.lbl.gov/cgi-bin/bimir.pl', data=payload, headers={'Content-Type': 'application/x-www-form-urlencoded'})
+    splitted_text = r_1.text.split('"')
+    for part in splitted_text:
+        if '.dat' in part:
+            address = 'https://henke.lbl.gov' + part
+    r_2 = requests.get(address)
+    values = np.genfromtxt(StringIO(r_2.text), skip_header=2)
+    if np.size(energy) == 3:
+        title = '{:s} ({:.1f} nm) | {:s} ({:.1f} nm) on {:s} at {:.2f} deg, P = {:.1f}'.format(materials[0], thick[0], materials[1], thick[1], materials[2], angle, pol)
+        if eV:
+            x_label = 'Energy (eV)'
+        else:
+            values[:, 0] = conv_coeff/values[:, 0]
+            x_label = 'Wavelength (nm)'
+    else:
+        title = '{:s} ({:.1f} nm) | {:s} ({:.1f} nm) on {:s} at {:.2f} eV, P = {:.1f}'.format(materials[0], thick[0], materials[1], thick[1], materials[2], energy, pol)
         x_label = 'Inc. angle (deg)'
     
     if plot:
